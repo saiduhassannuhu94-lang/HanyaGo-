@@ -34,11 +34,11 @@ async function load(){
  if(error){message("We could not load your Keke bookings. "+error.message,true);return}
  if(!rows?.length){$("bookings").innerHTML='<section class="kd-card kd-empty"><h2>No Keke bookings yet</h2><p>Your Keke ride requests will appear here after you submit one.</p><a class="kd-btn primary" href="keke-napep.html">Book your first Keke ride →</a></section>';message("You are signed in. No Keke bookings were found.");return}
  const ids=rows.map(r=>r.id);
- const {data:payments,paymentError}=await db.from("payments").select("booking_id,status,amount_kobo,provider_reference,paid_at").in("booking_id",ids);
+ const {data:payments,error:paymentError}=await db.from("payments").select("booking_id,status,amount_kobo,provider_reference,paid_at").in("booking_id",ids);
  if(paymentError)console.warn("Payment status lookup:",paymentError.message);
  const payMap=new Map((payments||[]).map(p=>[p.booking_id,p]));
  $("bookings").innerHTML=rows.map((r,i)=>{
-  const p=payMap.get(r.id),paid=p?.status==="success"||p?.status==="paid";
+  const p=payMap.get(r.id),paid=["success","paid","succeeded","completed"].includes(String(p?.status||"").toLowerCase());
   const fare=r.fare_kobo??r.fare_quote_kobo;
   return '<article class="kd-card" id="receipt-'+i+'"><div class="kd-card-top"><div><strong>Keke Napep ride</strong><div class="kd-ref">Reference: '+esc(r.public_ticket_code||r.id)+'</div></div><span class="kd-status '+(paid?'paid':'')+'">'+(paid?'Payment received':esc(r.status||"Pending"))+'</span></div><div class="kd-route"><div><small>PICKUP</small><strong>'+esc(r.pickup_location)+'</strong></div><span class="kd-arrow">→</span><div><small>DROP-OFF</small><strong>'+esc(r.destination)+'</strong></div></div><div class="kd-meta"><div><small>TRAVEL DATE</small><strong>'+date(r.travel_date)+'</strong></div><div><small>PICKUP TIME</small><strong>'+esc(String(r.travel_time||"Not set").slice(0,5))+'</strong></div><div><small>PASSENGERS</small><strong>'+esc(r.passenger_count)+'</strong></div><div><small>FARE</small><strong class="kd-fare">'+money(fare)+'</strong></div><div><small>PAYMENT</small><strong>'+(paid?'Paid':esc(p?.status||"Not paid"))+'</strong></div><div><small>BOOKING STATUS</small><strong>'+esc(r.status||"Pending")+'</strong></div></div><div class="kd-card-actions kd-noprint"><button class="kd-btn primary" type="button" data-print="'+i+'">Print receipt</button><button class="kd-btn" type="button" data-copy="'+esc(r.public_ticket_code||r.id)+'">Copy reference</button></div><p class="kd-ref">Receipt note: this document confirms the booking request and displays the payment status currently recorded by HanyaGo. It is not proof of payment unless the status says Payment received.</p></article>';
  }).join("");
