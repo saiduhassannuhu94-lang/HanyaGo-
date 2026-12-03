@@ -30,16 +30,16 @@ const {data,error}=await db.from("bookings").insert({passenger_id:session.user.i
 if(error)throw error;
 const savedRoute=selectedRoute, savedFare=naira(savedRoute.fare_naira);
 form.reset();$("travelDate").min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);fillAreas();
-status("Ride request saved. Reference: "+data.id+". Published fare: "+savedFare+". Preparing secure checkout…");
+status("Ride request saved. Reference: "+data.id+". Published fare: "+savedFare+". Open your Keke dashboard to print the receipt: keke-dashboard.html");
 try{
  const {data:checkout,error:checkoutError}=await db.functions.invoke("paystack-checkout",{body:{booking_id:data.id}});
  if(checkoutError)throw checkoutError;
  const checkoutUrl=new URL(checkout.authorization_url);
  if(checkoutUrl.protocol!=="https:"||checkoutUrl.hostname!=="checkout.paystack.com")throw new Error("The checkout link could not be validated.");
- message.className="keke-form-message success";message.innerHTML='<strong>Ride request saved.</strong><br>Reference: '+esc(data.id)+'<br>Published fare: '+esc(savedFare)+'<br><br><a class="keke-pay-link" href="'+esc(checkoutUrl.href)+'">Pay securely with Paystack →</a><br><small>After payment, return to HanyaGo for verification. Your ride remains pending until the operator confirms it.</small>';
+ message.className="keke-form-message success";message.innerHTML='<strong>Ride request saved.</strong><br>Reference: '+esc(data.id)+'<br>Published fare: '+esc(savedFare)+'<br><br><a class="keke-pay-link" href="keke-dashboard.html?booking='+encodeURIComponent(data.id)+'">Open dashboard / print receipt →</a><br><br><a class="keke-pay-link" href="'+esc(checkoutUrl.href)+'">Pay securely with Paystack →</a><br><small>Your dashboard displays payment status. The ride remains pending until the operator confirms it.</small>';message.innerHTML='<strong>Ride request saved.</strong><br>Reference: '+esc(data.id)+'<br>Published fare: '+esc(savedFare)+'<br><br><a class="keke-pay-link" href="'+esc(checkoutUrl.href)+'">Pay securely with Paystack →</a><br><small>After payment, return to HanyaGo for verification. Your ride remains pending until the operator confirms it.</small>';
 }catch(payError){
  console.error("Paystack checkout is not available",payError);
- status("Ride request saved. Reference: "+data.id+". Published fare: "+savedFare+". The booking is still unpaid because secure checkout is not enabled yet. No payment was taken; contact support or check your booking later.");
+ status("Ride request saved. Reference: "+data.id+". Published fare: "+savedFare+". Open keke-dashboard.html to view and print your receipt. The booking is still unpaid; no payment was taken.");
 }
 }catch(err){console.error("Keke booking failed",err);status("We could not save the ride request. "+(err.message||"Please try again."),true)}finally{submit.disabled=!selectedRoute; if(selectedRoute)submit.innerHTML=original;else submit.innerHTML='Choose a route first <span>→</span>'}
 });
