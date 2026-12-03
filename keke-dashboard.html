@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b46"><title>Keke Ride Dashboard | HanyaGo</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="site-shell.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="site-shell.js" defer></script>
+<style>
+body{background:#f3f7f5;color:#102b46}.kd-wrap{width:min(1050px,calc(100% - 28px));margin:34px auto 70px}.kd-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:22px}.kd-head h1{margin:6px 0;font-size:clamp(1.8rem,4vw,2.5rem)}.kd-head p{color:#647487;line-height:1.6}.kd-actions{display:flex;gap:9px;flex-wrap:wrap}.kd-btn{display:inline-flex;padding:11px 15px;border-radius:11px;border:1px solid #dce7e1;background:white;color:#102b46;text-decoration:none;font-weight:800;cursor:pointer}.kd-btn.primary{background:#087c52;color:white;border-color:#087c52}.kd-message{padding:14px 16px;border-radius:13px;background:#edf4f1;color:#34544a;margin:15px 0;line-height:1.6}.kd-grid{display:grid;gap:14px}.kd-card{background:white;border:1px solid #e0e9e4;border-radius:18px;padding:20px;box-shadow:0 10px 28px #102b4609}.kd-card-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.kd-ref{font-size:.78rem;color:#647487;overflow-wrap:anywhere}.kd-status{border-radius:99px;padding:6px 10px;background:#fff3d0;color:#795600;font-size:.75rem;font-weight:900}.kd-status.paid{background:#e2f7e9;color:#08633d}.kd-route{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:20px 0}.kd-route strong{display:block;font-size:1.02rem}.kd-route small,.kd-meta small{display:block;color:#758496;font-size:.73rem;margin-bottom:5px}.kd-arrow{color:#087c52;font-size:1.4rem}.kd-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 0;border-top:1px solid #edf1ee}.kd-meta strong{font-size:.9rem}.kd-fare{font-size:1.25rem;font-weight:950;color:#087c52}.kd-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.kd-empty{text-align:center;padding:35px 20px}.kd-empty h2{margin-top:0}@media(max-width:560px){.kd-meta{grid-template-columns:1fr 1fr}.kd-route{grid-template-columns:1fr auto 1fr}.kd-card{padding:15px}}
+@media print{body{background:white!important}.site-header,.kd-head,.kd-message,.kd-card-actions,.kd-noprint{display:none!important}.kd-wrap{width:100%;margin:0}.kd-card{display:none!important;box-shadow:none;border:1px solid #aaa;border-radius:0}.kd-card.is-printing{display:block!important;break-inside:avoid}.kd-card.is-printing:before{content:"HANYAGO • KEKE NAPEP BOOKING RECEIPT";display:block;font-weight:900;font-size:16pt;text-align:center;margin:0 0 20px}.kd-status{border:1px solid #aaa;background:white!important;color:#111!important}}
+</style></head>
+<body>
+<header class="site-header"><div class="container navbar"><a href="index.html" class="logo wordmark"><span class="wordmark-mark">H</span><span class="wordmark-name"><span class="wordmark-hanya">Hanya</span><span class="wordmark-go">Go</span></span></a><nav class="nav-links" id="navLinks"><a href="index.html" data-nav-item>Home</a><a href="keke-napep.html" data-nav-item>Book Keke</a><a href="rides.html" data-nav-item>All rides</a></nav><div class="nav-actions"><button type="button" class="menu-toggle" id="menuToggle" aria-label="Open navigation menu" aria-expanded="false">☰</button></div></div></header>
+<main class="kd-wrap">
+<div class="kd-head"><div><span class="eyebrow">HANYAGO LOCAL RIDES</span><h1>My Keke Dashboard</h1><p>Track your Keke requests, check payment status and print a booking receipt.</p></div><div class="kd-actions kd-noprint"><a class="kd-btn primary" href="keke-napep.html">＋ Book another Keke</a><button class="kd-btn" id="refreshBtn" type="button">Refresh</button></div></div>
+<div class="kd-message" id="message" role="status">Loading your Keke bookings…</div>
+<div class="kd-grid" id="bookings"></div>
+</main>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id),cfg=window.HANYAGO_CONFIG||{};
+const db=window.hanyagoIsConfigured&&window.hanyagoIsConfigured()&&window.supabase?window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=k=>k==null?"Awaiting confirmed fare":"₦"+(Number(k)/100).toLocaleString("en-NG",{maximumFractionDigits:2});
+const date=s=>s?new Date(s+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"Not set";
+function message(t,error=false){$("message").textContent=t;$("message").style.background=error?"#fff0ed":"#edf4f1";$("message").style.color=error?"#8c3327":"#34544a"}
+async function load(){
+ if(!db){message("Account service is unavailable. No booking data was loaded.",true);return}
+ const {data:session,error:sessionError}=await db.auth.getSession();
+ if(sessionError||!session?.session){location.replace("auth.html?redirect=keke-dashboard");return}
+ const uid=session.session.user.id;
+ const {data:rows,error}=await db.from("bookings").select("id,public_ticket_code,pickup_location,destination,travel_date,travel_time,passenger_count,ride_type,status,fare_kobo,fare_quote_kobo,fare_quote_currency,created_at,passenger_phone,passenger_notes").eq("passenger_id",uid).eq("ride_type","Keke Napep").order("created_at",{ascending:false}).limit(50);
+ if(error){message("We could not load your Keke bookings. "+error.message,true);return}
+ if(!rows?.length){$("bookings").innerHTML='<section class="kd-card kd-empty"><h2>No Keke bookings yet</h2><p>Your Keke ride requests will appear here after you submit one.</p><a class="kd-btn primary" href="keke-napep.html">Book your first Keke ride →</a></section>';message("You are signed in. No Keke bookings were found.");return}
+ const ids=rows.map(r=>r.id);
+ const {data:payments,paymentError}=await db.from("payments").select("booking_id,status,amount_kobo,provider_reference,paid_at").in("booking_id",ids);
+ if(paymentError)console.warn("Payment status lookup:",paymentError.message);
+ const payMap=new Map((payments||[]).map(p=>[p.booking_id,p]));
+ $("bookings").innerHTML=rows.map((r,i)=>{
+  const p=payMap.get(r.id),paid=p?.status==="success"||p?.status==="paid";
+  const fare=r.fare_kobo??r.fare_quote_kobo;
+  return '<article class="kd-card" id="receipt-'+i+'"><div class="kd-card-top"><div><strong>Keke Napep ride</strong><div class="kd-ref">Reference: '+esc(r.public_ticket_code||r.id)+'</div></div><span class="kd-status '+(paid?'paid':'')+'">'+(paid?'Payment received':esc(r.status||"Pending"))+'</span></div><div class="kd-route"><div><small>PICKUP</small><strong>'+esc(r.pickup_location)+'</strong></div><span class="kd-arrow">→</span><div><small>DROP-OFF</small><strong>'+esc(r.destination)+'</strong></div></div><div class="kd-meta"><div><small>TRAVEL DATE</small><strong>'+date(r.travel_date)+'</strong></div><div><small>PICKUP TIME</small><strong>'+esc(String(r.travel_time||"Not set").slice(0,5))+'</strong></div><div><small>PASSENGERS</small><strong>'+esc(r.passenger_count)+'</strong></div><div><small>FARE</small><strong class="kd-fare">'+money(fare)+'</strong></div><div><small>PAYMENT</small><strong>'+(paid?'Paid':esc(p?.status||"Not paid"))+'</strong></div><div><small>BOOKING STATUS</small><strong>'+esc(r.status||"Pending")+'</strong></div></div><div class="kd-card-actions kd-noprint"><button class="kd-btn primary" type="button" data-print="'+i+'">Print receipt</button><button class="kd-btn" type="button" data-copy="'+esc(r.public_ticket_code||r.id)+'">Copy reference</button></div><p class="kd-ref">Receipt note: this document confirms the booking request and displays the payment status currently recorded by HanyaGo. It is not proof of payment unless the status says Payment received.</p></article>';
+ }).join("");
+ message("Loaded "+rows.length+" Keke booking"+(rows.length===1?"":"s")+".");
+}
+$("bookings").addEventListener("click",e=>{
+ const print=e.target.closest("[data-print]");if(print){document.querySelectorAll(".kd-card").forEach(x=>x.classList.remove("is-printing"));$("receipt-"+print.dataset.print).classList.add("is-printing");window.print();return}
+ const copy=e.target.closest("[data-copy]");if(copy&&navigator.clipboard?.writeText){navigator.clipboard.writeText(copy.dataset.copy).then(()=>message("Booking reference copied."),()=>message("Could not copy the reference.",true))}
+});
+$("refreshBtn").addEventListener("click",load);
+load().catch(e=>{console.error(e);message("Dashboard could not load. Please refresh and try again.",true)});
+})();
+</script></body></html>
